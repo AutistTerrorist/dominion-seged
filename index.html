@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <meta name="description" content="Magyar nyelvű Dominion kártyasegéd angol kártyakészletekhez, QR-kódos leosztásmegosztással." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dominion Segéd" />
+  <title>Dominion Segéd</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="./icon.svg" alt="" class="brand-icon" width="28" height="28" />
+      <div class="brand-text">
+        <h1>Dominion Segéd</h1>
+        <span id="status-subtitle" class="subtitle">Betöltés...</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="net-dot" class="net-dot" title="Kapcsolat állapota" aria-label="Online"></span>
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="Beállítások" title="Beállítások">⚙️</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- Error banner (pl. file:// megnyitásnál) -->
+    <section id="error-box" class="error-box hidden" role="alert"></section>
+
+    <!-- 1. NÉZET: Aktív asztal / Leosztás -->
+    <section id="view-table" class="view active" aria-label="Asztal">
+      <div class="action-bar">
+        <button id="btn-share-qr" class="btn btn-primary" type="button">QR-megosztás</button>
+        <button id="btn-copy-link" class="btn" type="button">Link másolása</button>
+        <button id="btn-random-10" class="btn" type="button">Véletlen 10</button>
+        <button id="btn-clear-table" class="btn btn-danger-ghost" type="button">Törlés</button>
+      </div>
+
+      <div id="table-summary" class="section-meta"></div>
+
+      <div id="table-list" class="card-list"></div>
+
+      <div id="table-empty" class="empty-state hidden">
+        <p class="empty-title">Még nincs kártya az asztalon.</p>
+        <p class="empty-desc">Válaszd ki a játékban lévő 10 királyságkártyát a Keresőben, vagy kérj egy gyors véletlen leosztást.</p>
+        <div class="empty-actions">
+          <button id="btn-go-catalog" class="btn btn-primary" type="button">Kártyák keresése</button>
+          <button id="btn-empty-random" class="btn" type="button">Véletlen 10</button>
+        </div>
+      </div>
+
+      <details id="base-supply-panel" class="base-panel hidden">
+        <summary>Alap piactér (<span id="base-count">0</span> lap)</summary>
+        <div id="base-list" class="base-chips"></div>
+      </details>
+    </section>
+
+    <!-- 2. NÉZET: Kereső / Katalógus -->
+    <section id="view-catalog" class="view" aria-label="Kereső">
+      <div class="search-panel">
+        <div class="search-row">
+          <input
+            id="search-input"
+            type="search"
+            inputmode="search"
+            autocomplete="off"
+            placeholder="Keresés angol vagy magyar névre, szövegre..."
+            aria-label="Kártya keresése"
+          />
+          <button id="btn-clear-search" class="icon-btn hidden" type="button" aria-label="Keresés törlése">✕</button>
+        </div>
+        <div class="filter-row">
+          <select id="filter-exp" aria-label="Kiegészítő szűrő">
+            <option value="">Minden kiegészítő</option>
+          </select>
+          <select id="filter-cat" aria-label="Típus szűrő">
+            <option value="">Minden típus</option>
+          </select>
+          <select id="filter-cost" aria-label="Költség szűrő">
+            <option value="">Minden költség</option>
+          </select>
+        </div>
+        <div id="catalog-meta" class="section-meta"></div>
+      </div>
+
+      <div id="catalog-list" class="card-list"></div>
+      <div id="catalog-empty" class="empty-state hidden">
+        <p class="empty-title">Nincs találat.</p>
+        <p class="empty-desc">Próbálj rövidebb kulcsszót vagy töröld a szűrőket.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Fő navigáció">
+    <button id="nav-table" class="nav-btn active" type="button">
+      <span class="nav-icon">🃏</span>
+      <span class="nav-label">Asztal <span id="nav-badge" class="badge hidden">0</span></span>
+    </button>
+    <button id="nav-catalog" class="nav-btn" type="button">
+      <span class="nav-icon">🔎</span>
+      <span class="nav-label">Kereső</span>
+    </button>
+  </nav>
+
+  <!-- Kártya részletező ablak -->
+  <dialog id="card-modal" class="modal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <span id="modal-cost" class="cost-pill">$0</span>
+          <div>
+            <h2 id="modal-name-en">Card</h2>
+            <p id="modal-name-hu" class="modal-subtitle">Kártya</p>
+          </div>
+        </div>
+        <button class="icon-btn" type="button" data-close="card-modal" aria-label="Bezárás">✕</button>
+      </div>
+
+      <div id="modal-badges" class="chip-row"></div>
+
+      <div class="modal-body">
+        <div class="desc-block">
+          <div id="modal-types-hu" class="type-line"></div>
+          <div id="modal-desc-hu" class="card-desc"></div>
+        </div>
+
+        <details id="modal-en-details" class="en-details">
+          <summary>Angol eredeti szöveg</summary>
+          <div id="modal-types-en" class="type-line"></div>
+          <div id="modal-desc-en" class="card-desc card-desc-en"></div>
+        </details>
+
+        <div id="modal-related-wrap" class="related-wrap hidden">
+          <h3>Kapcsolódó lapok</h3>
+          <div id="modal-related" class="related-list"></div>
+        </div>
+
+        <div class="modal-id-line">Azonosító: <code id="modal-id"></code></div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-modal-toggle" class="btn btn-primary btn-block" type="button">Hozzáadás az asztalhoz</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- QR-megosztás ablak -->
+  <dialog id="qr-modal" class="modal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Leosztás megosztása</h2>
+        <button class="icon-btn" type="button" data-close="qr-modal" aria-label="Bezárás">✕</button>
+      </div>
+      <div class="modal-body qr-body">
+        <p id="qr-info" class="section-meta"></p>
+        <div class="qr-frame">
+          <canvas id="qr-canvas"></canvas>
+        </div>
+        <p id="qr-error" class="error-inline hidden"></p>
+        <p class="qr-hint">A többiek olvassák be a kamera appjukkal, és azonnal ugyanez a leosztás nyílik meg náluk.</p>
+        <input id="qr-url-input" class="url-box" type="text" readonly aria-label="Megosztható link" />
+      </div>
+      <div class="modal-footer modal-footer-row">
+        <button id="btn-qr-copy" class="btn btn-primary" type="button">Link másolása</button>
+        <button id="btn-qr-native" class="btn hidden" type="button">Megosztás...</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Beállítások ablak -->
+  <dialog id="settings-modal" class="modal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Beállítások</h2>
+        <button class="icon-btn" type="button" data-close="settings-modal" aria-label="Bezárás">✕</button>
+      </div>
+      <div class="modal-body settings-body">
+        <label class="setting-row">
+          <span>Téma</span>
+          <select id="setting-theme">
+            <option value="auto">Automatikus</option>
+            <option value="light">Világos</option>
+            <option value="dark">Sötét</option>
+          </select>
+        </label>
+
+        <label class="setting-row">
+          <span>Angol leírás nyitva alapból</span>
+          <input id="setting-show-en" type="checkbox" />
+        </label>
+
+        <label class="setting-row">
+          <span>Státusz jelvény (Tervezet / Ellenőrizve)</span>
+          <input id="setting-show-status" type="checkbox" />
+        </label>
+
+        <hr class="sep" />
+
+        <div class="settings-section">
+          <strong>Adatbázis</strong>
+          <p id="db-info" class="section-meta"></p>
+          <button id="btn-refresh-db" class="btn" type="button">Adatbázis frissítése</button>
+        </div>
+
+        <hr class="sep" />
+
+        <div id="install-section" class="settings-section">
+          <strong>Telepítés kezdőképernyőre</strong>
+          <button id="btn-install-pwa" class="btn btn-primary hidden" type="button">Alkalmazás telepítése</button>
+          <p id="ios-install-hint" class="section-meta hidden">
+            iPhone / iPad (Safari): koppints a <strong>Megosztás</strong> ikonra, majd válaszd a <strong>Főképernyőhöz adás</strong> opciót.
+          </p>
+          <p id="pwa-installed-hint" class="section-meta hidden">Az app már önálló alkalmazásként fut.</p>
+          <p id="pwa-generic-hint" class="section-meta hidden">
+            Android / Chrome: nyisd meg a böngésző menüjét, és válaszd az <strong>Alkalmazás telepítése</strong> vagy a <strong>Hozzáadás a kezdőképernyőhöz</strong> menüpontot.
+          </p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./qrcode.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
