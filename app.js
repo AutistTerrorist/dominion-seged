@@ -14,6 +14,33 @@
     ALY: "Szövetséges (ALY)",
     TRT: "Vonás (TRT)",
     PPH: "Jóslat (PPH)",
+    NON: "Különleges / nem piactéri (NON)",
+  };
+
+  const TABLE_GROUP_ORDER = [
+    "CARD",
+    "EVT",
+    "LND",
+    "WAY",
+    "PRO",
+    "ALY",
+    "TRT",
+    "PPH",
+    "NON",
+    "BASE",
+  ];
+
+  const TABLE_GROUP_TITLES = {
+    CARD: "Királyságkártyák",
+    EVT: "Események (Events)",
+    LND: "Mérföldkövek (Landmarks)",
+    WAY: "Utak (Ways)",
+    PRO: "Projektek (Projects)",
+    ALY: "Szövetségesek (Allies)",
+    TRT: "Vonások (Traits)",
+    PPH: "Jóslatok (Prophecies)",
+    NON: "Kapcsolódó / nem piactéri lapok",
+    BASE: "Hozzáadott alap lapok",
   };
 
   let allCards = [];
@@ -98,6 +125,34 @@
         return `<p>${escapeHtml(trimmed)}</p>`;
       })
       .join("");
+  }
+
+  // Rekurzív kapcsolódólánc-gyűjtés (mélységi bejárással és körhivatkozás-védelemmel)
+  function collectRelatedChain(startId) {
+    const visited = new Set([String(startId).toUpperCase()]);
+    const result = [];
+
+    function walk(parentCard, depth) {
+      if (!parentCard || !Array.isArray(parentCard.related_ids)) return;
+      for (const rawRef of parentCard.related_ids) {
+        const refId = String(rawRef).trim().toUpperCase();
+        if (!refId || visited.has(refId)) continue;
+        visited.add(refId);
+        const refCard = cardMap.get(refId) || null;
+        result.push({
+          id: refId,
+          depth,
+          parentName: parentCard.name_en,
+          card: refCard,
+        });
+        if (refCard) {
+          walk(refCard, depth + 1);
+        }
+      }
+    }
+
+    walk(cardMap.get(String(startId).toUpperCase()), 1);
+    return result;
   }
 
   function showToast(msg) {
@@ -197,6 +252,11 @@
 
     const isSelected = selectedIds.includes(card.id);
     const typeText = card.types_hu || card.types_en || card.cat_id;
+    const chainCount = collectRelatedChain(card.id).length;
+    const relatedTag =
+      chainCount > 0
+        ? `<span class="mini-tag related-tag">🔗 +${chainCount} kapcs.</span>`
+        : "";
 
     row.innerHTML = `
       <button type="button" class="card-main-btn">
@@ -207,6 +267,7 @@
           <div class="card-sub-meta">
             <span class="mini-tag">${escapeHtml(card.exp_id)}</span>
             <span class="mini-tag">${escapeHtml(typeText)}</span>
+            ${relatedTag}
             ${statusTagHtml(card)}
           </div>
         </span>
@@ -243,7 +304,43 @@
     if (hasCards) {
       const exps = [...new Set(cards.map((c) => c.exp_id))].join(", ");
       summaryEl.textContent = `${cards.length} lap az asztalon · ${exps}`;
-      for (const c of cards) listEl.appendChild(createCardRowElement(c, "table"));
+
+      // Csoportosítás típusazonosító (cat_id) alapján
+      const grouped = new Map();
+      for (const c of cards) {
+        const key = String(c.cat_id || "CARD").toUpperCase();
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(c);
+      }
+
+      const presentCats = [...grouped.keys()].sort((a, b) => {
+        const ia = TABLE_GROUP_ORDER.indexOf(a);
+        const ib = TABLE_GROUP_ORDER.indexOf(b);
+        const ra = ia === -1 ? TABLE_GROUP_ORDER.indexOf("BASE") - 0.5 : ia;
+        const rb = ib === -1 ? TABLE_GROUP_ORDER.indexOf("BASE") - 0.5 : ib;
+        return ra - rb || a.localeCompare(b);
+      });
+
+      const showHeaders = presentCats.length > 1 || presentCats[0] !== "CARD";
+
+      for (const cat of presentCats) {
+        const groupCards = grouped.get(cat);
+        const groupEl = document.createElement("div");
+        groupEl.className = "table-group";
+
+        if (showHeaders) {
+          const title = document.createElement("h3");
+          title.className = "table-group-title";
+          title.textContent = `${TABLE_GROUP_TITLES[cat] || CAT_LABELS[cat] || cat} (${groupCards.length})`;
+          groupEl.appendChild(title);
+        }
+
+        const innerList = document.createElement("div");
+        innerList.className = "card-list";
+        for (const c of groupCards) innerList.appendChild(createCardRowElement(c, "table"));
+        groupEl.appendChild(innerList);
+        listEl.appendChild(groupEl);
+      }
     } else {
       summaryEl.textContent = "";
     }
@@ -336,6 +433,60 @@
     btn.classList.toggle("btn-primary", !isSel);
   }
 
+  function renderRelatedCardElement(entry) {
+    const { id: refId, depth, parentName, card: refCard } = entry;
+    const wrapper = document.createElement("div");
+    const indentPx = Math.min(depth - 1, 4) * 14;
+    wrapper.className = `related-card${depth > 1 ? " is-nested" : ""}`;
+    wrapper.style.marginLeft = `${indentPx}px`;
+
+    const relationLabel =
+      depth === 1 ? "Közvetlenül kapcsolódik" : `↳ ${parentName} után`;
+
+    if (!refCard) {
+      wrapper.classList.add("is-missing");
+      wrapper.innerHTML = `
+        <div class="related-card-relation">${escapeHtml(relationLabel)}</div>
+        <div class="related-card-missing">${escapeHtml(refId)} (még nincs az adatbázisban)</div>
+      `;
+      return wrapper;
+    }
+
+    wrapper.dataset.tone = getCardTone(refCard);
+    const inList = selectedIds.includes(refCard.id);
+    const typeText = refCard.types_hu || refCard.types_en || refCard.cat_id;
+
+    wrapper.innerHTML = `
+      <div class="related-card-relation">${escapeHtml(relationLabel)}</div>
+      <div class="related-card-head">
+        <span class="cost-pill cost-pill-sm">${escapeHtml(formatCost(refCard.cost))}</span>
+        <div class="related-card-titles">
+          <div class="related-card-name-en">${escapeHtml(refCard.name_en)}</div>
+          <div class="related-card-name-hu">${escapeHtml(refCard.name_hu)}</div>
+        </div>
+        <span class="mini-tag">${escapeHtml(typeText)}</span>
+      </div>
+      <div class="related-card-desc">${formatDescriptionHtml(refCard.desc_hu)}</div>
+      <details class="related-en-details"${prefs.showEn ? " open" : ""}>
+        <summary>Angol eredeti</summary>
+        <div class="card-desc card-desc-en">${formatDescriptionHtml(refCard.desc_en)}</div>
+      </details>
+      <div class="related-card-actions">
+        <button type="button" class="btn btn-sm btn-open-ref">Megnyitás</button>
+        <button type="button" class="btn btn-sm btn-toggle-ref">${inList ? "✓ Asztalon" : "+ Asztalra"}</button>
+      </div>
+    `;
+
+    wrapper.querySelector(".btn-open-ref").addEventListener("click", () => openCardModal(refCard.id));
+    const toggleBtn = wrapper.querySelector(".btn-toggle-ref");
+    toggleBtn.addEventListener("click", () => {
+      toggleCardSelection(refCard.id);
+      const nowIn = selectedIds.includes(refCard.id);
+      toggleBtn.textContent = nowIn ? "✓ Asztalon" : "+ Asztalra";
+    });
+    return wrapper;
+  }
+
   function openCardModal(id) {
     const card = cardMap.get(id);
     if (!card) return;
@@ -359,45 +510,18 @@
     if (prefs.showStatus && card.status) badges.push(statusTagHtml(card));
     $("modal-badges").innerHTML = badges.join("");
 
+    // Kapcsolódó lapok + teljes al-lánc inline leírással
     const relWrap = $("modal-related-wrap");
     const relEl = $("modal-related");
     relEl.innerHTML = "";
-    const refs = Array.isArray(card.related_ids) ? card.related_ids : [];
-    if (refs.length > 0) {
+    const chain = collectRelatedChain(card.id);
+
+    if (chain.length > 0) {
       relWrap.classList.remove("hidden");
-      for (const refId of refs) {
-        const refCard = cardMap.get(refId);
-        const item = document.createElement("div");
-        item.className = "related-item";
-
-        const openBtn = document.createElement("button");
-        openBtn.type = "button";
-        openBtn.className = "btn related-open";
-        if (refCard) {
-          openBtn.textContent = `${refCard.name_en} (${refCard.name_hu})`;
-          openBtn.addEventListener("click", () => openCardModal(refCard.id));
-        } else {
-          openBtn.textContent = `${refId} (nem található)`;
-          openBtn.disabled = true;
-        }
-        item.appendChild(openBtn);
-
-        if (refCard) {
-          const addBtn = document.createElement("button");
-          addBtn.type = "button";
-          addBtn.className = "btn";
-          const inList = selectedIds.includes(refCard.id);
-          addBtn.textContent = inList ? "✓" : "+";
-          addBtn.title = inList ? "Már az asztalon van" : "Hozzáadás az asztalhoz";
-          addBtn.addEventListener("click", () => {
-            toggleCardSelection(refCard.id);
-            const nowIn = selectedIds.includes(refCard.id);
-            addBtn.textContent = nowIn ? "✓" : "+";
-          });
-          item.appendChild(addBtn);
-        }
-
-        relEl.appendChild(item);
+      const heading = relWrap.querySelector("h3");
+      if (heading) heading.textContent = `Kapcsolódó lapok (${chain.length})`;
+      for (const entry of chain) {
+        relEl.appendChild(renderRelatedCardElement(entry));
       }
     } else {
       relWrap.classList.add("hidden");
@@ -406,6 +530,8 @@
     updateModalToggleBtn(card);
     const dlg = $("card-modal");
     if (!dlg.open) dlg.showModal();
+    const modalBody = dlg.querySelector(".modal-body");
+    if (modalBody) modalBody.scrollTop = 0;
   }
 
   function openQrModal() {
