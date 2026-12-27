@@ -735,3 +735,136 @@ body {
   max-width: 90vw;
   text-align: center;
 }
+/* Asztali csoportosítás (Event, Landmark, Way, stb.) */
+.table-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.table-group + .table-group {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.table-group-title {
+  margin: 0 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+/* Kapcsolódó lap jelvény a listaelemeken */
+.mini-tag.related-tag {
+  background: rgba(15, 118, 110, 0.14);
+  color: var(--t-event);
+}
+
+/* Inline kapcsolódó kártyák a részletező ablakban */
+.related-list {
+  gap: 9px;
+}
+
+.related-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--t-action);
+  border-radius: 11px;
+  padding: 10px 11px;
+}
+
+.related-card[data-tone="attack"] { border-left-color: var(--t-attack); }
+.related-card[data-tone="reaction"] { border-left-color: var(--t-reaction); }
+.related-card[data-tone="victory"] { border-left-color: var(--t-victory); }
+.related-card[data-tone="treasure"] { border-left-color: var(--t-treasure); }
+.related-card[data-tone="curse"] { border-left-color: var(--t-curse); }
+.related-card[data-tone="event"] { border-left-color: var(--t-event); }
+
+.related-card.is-missing {
+  border-style: dashed;
+  border-left-color: var(--muted);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.related-card-relation {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.related-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.cost-pill.cost-pill-sm {
+  min-width: 26px;
+  height: 26px;
+  font-size: 0.78rem;
+  padding: 0 5px;
+}
+
+.related-card-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.related-card-name-en {
+  font-weight: 700;
+  font-size: 0.94rem;
+  line-height: 1.2;
+}
+
+.related-card-name-hu {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.related-card-desc {
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.related-card-desc p {
+  margin: 0 0 6px;
+}
+
+.related-card-desc p:last-child {
+  margin-bottom: 0;
+}
+
+.related-card-desc hr {
+  border: none;
+  border-top: 1px dashed var(--border);
+  margin: 7px 0;
+}
+
+.related-en-details {
+  margin-top: 7px;
+  font-size: 0.82rem;
+}
+
+.related-en-details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.related-card-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.btn.btn-sm {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
